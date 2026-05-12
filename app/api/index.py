@@ -8,7 +8,6 @@ from fastapi.exceptions import RequestValidationError
 async def global_response_wrapper(request: Request, call_next):
     try:
         response: Response = await call_next(request)
-
         # 正常 0 响应 → 包装成统一格式
         if response.status_code == 200:
             body = b""

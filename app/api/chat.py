@@ -1,7 +1,7 @@
 import string
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
-from app.agent.graph import clear_his, get_his, send,Context
+from app.agent.graph import clear_his, get_his, send
 # 调用
 from langchain.messages import HumanMessage
 
@@ -29,14 +29,16 @@ async def send_message(req: ChatRequest):
 @router.get("/getHistory")
 async def get_history(user_id:str):
         res = await get_his(user_id)
-        his = res[0]['messages']
-        return [
-        {
+        if res and res[0] and res[0]['messages']:
+            return [
+                {
         "role": item.type,
         "content": item.content
         }
-        for item in his
+        for item in res[0]['messages']
         ]
+        else:
+            return []
 
 # 清空历史记录
 @router.get("/clearAll")

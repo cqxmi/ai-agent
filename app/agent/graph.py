@@ -199,6 +199,17 @@ async def get_his(user_id):
 
 # 清空历史记录
 async def clear_his(user_id):
-    config = {"configurable": {"thread_id": user_id}}
-    await agent.adelete_state(config)
+    if agent.checkpointer:
+        await agent.checkpointer.adelete_thread(user_id)
+    else:
+        return False
+
+    if agent.store:
+        namespace = ("memories", user_id)
+        memories = await agent.store.asearch(namespace, query="")
+        for m in memories:
+            await agent.store.adelete(m.key)
+    else:
+        return False
+
     return True
