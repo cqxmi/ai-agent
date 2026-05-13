@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from langchain_openai import ChatOpenAI
 
+from app.rag.pdf_builder import search_pdf
 from app.utils.config import CHAT_BASE_URL,API_KEY,MODE_NAME,REDIS_URL
 
 from typing_extensions import TypedDict, Annotated
@@ -17,8 +18,6 @@ from langgraph.store.redis.aio import AsyncRedisStore
 from langgraph.checkpoint.redis.aio import AsyncRedisSaver
 from langgraph.runtime import Runtime  
 import uuid
-
-from app.agent.prompt import system_prompt
 
 agent = None
 
@@ -61,6 +60,19 @@ async def call_model(state: dict,runtime: Runtime):
     last_message = state["messages"][-1]
 
     # =========================
+    # 搜索pdf知识库
+    # =========================
+
+    pdf_docs = search_pdf(str(last_message.content))
+
+    pdf_text = "\n\n".join(
+        [
+            doc.page_content
+            for doc in pdf_docs
+        ]
+    )
+
+    # =========================
     # 搜索历史记忆
     # =========================
 
@@ -80,13 +92,25 @@ async def call_model(state: dict,runtime: Runtime):
     # system prompt
     # =========================
 
-    system_msg = f"""{system_prompt}:{info}"""
+    system_msg = f"""
+    你是一个基于知识库的AI助手。
+    
+    回答规则：
+    
+    1. 优先依据 PDF 知识库回答
+    2. 如果 PDF 中没有相关内容，再结合自身知识
+    3. 不要编造 PDF 中不存在的信息
+    
+    用户长期记忆：{info}
+    
+    PDF知识库：{pdf_text}
+    """
 
     # =========================
     # 记忆写入
     # =========================
 
-    if "remember" in last_message.content.lower():
+    if "记住" in last_message.content.lower():
 
         await runtime.store.aput(
             namespace,
@@ -99,12 +123,11 @@ async def call_model(state: dict,runtime: Runtime):
     # =========================
     # 调用模型 + tools
     # =========================
-
+    MAX_ROUNDS = 10
+    messages = state["messages"][-MAX_ROUNDS * 2:]
     response = await model_with_tools.ainvoke(
-        [
-            SystemMessage(content=system_msg)
-        ] + state["messages"]
-    )
+    [SystemMessage(content=system_msg)] + messages
+)
 
     # =========================
     # 返回消息

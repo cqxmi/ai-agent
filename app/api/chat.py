@@ -5,6 +5,8 @@ from app.agent.graph import clear_his, get_his, send
 # 调用
 from langchain.messages import HumanMessage
 
+from app.rag.pdf_builder import search_pdf
+
 # 🔥 定义路由（核心）
 router = APIRouter(
     prefix="/chat",    # 所有接口前缀 /chat
@@ -44,3 +46,9 @@ async def get_history(user_id:str):
 @router.get("/clearAll")
 async def clear_all(user_id:str):
     return await clear_his(user_id)
+
+@router.get("/test")
+async def test():
+    print('diaoyong')
+    search_pdf("这个PDF主要讲了什么？")
+    return True

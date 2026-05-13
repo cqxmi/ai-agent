@@ -1,8 +1,8 @@
 from langchain.tools import tool
 from langchain_community.tools.tavily_search import TavilySearchResults
 from app.utils.config import TAVILY_API_KEY
+from pypdf import PdfReader
 
-# 定义工具
 @tool
 async def internet_search(
     query: str,
@@ -33,7 +33,24 @@ async def internet_search(
 
     return result
 
+@tool
+def read_pdf(file_path: str) -> str:
+    """读取本地PDF文件，返回全部文本内容
+    
+    参数：
+        file_path: PDF文件路径
+    """
+    try:
+        reader = PdfReader(file_path)
+        text = ""
+        for page in reader.pages:
+            text += page.extract_text()
+        return text
+    except Exception as e:
+        return f"读取PDF失败: {str(e)}"
+
 # 🚀 tools 数组
 tools = [
-    internet_search
+    internet_search,
+    read_pdf
 ]
